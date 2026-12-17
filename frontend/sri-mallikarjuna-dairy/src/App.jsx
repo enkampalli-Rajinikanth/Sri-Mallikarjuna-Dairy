@@ -24,7 +24,7 @@ import { dairy } from "./data";
 import heroImage from "./assets/dairy-hero.png";
 import DairyChatbot from "./components/DairyChatbot";
 
-const API_URL = "https://sri-mallikarjuna-dairy.onrender.com/api";
+const API= "https://sri-mallikarjuna-dairy.onrender.com/api";
 // Fetch ALL products, including unavailable products
 function useAvailableProducts() {
   const [products, setProducts] = useState([]);
