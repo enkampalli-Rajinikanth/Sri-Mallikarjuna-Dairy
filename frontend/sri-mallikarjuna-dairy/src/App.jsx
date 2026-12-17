@@ -24,7 +24,18 @@ import { dairy } from "./data";
 import heroImage from "./assets/dairy-hero.png";
 import DairyChatbot from "./components/DairyChatbot";
 
-const API = "http://localhost:8085/api";
+const API = import.meta.env.VITE_API_URL || "http://localhost:8085/api";
+
+async function adminFetch(url, options = {}) {
+  const key = sessionStorage.getItem("adminKey") || window.prompt("Enter admin key") || "";
+  const response = await fetch(url, {
+    ...options,
+    headers: { ...options.headers, "X-Admin-Key": key },
+  });
+  if (response.status === 401) sessionStorage.removeItem("adminKey");
+  else sessionStorage.setItem("adminKey", key);
+  return response;
+}
 
 // Fetch ALL products, including unavailable products
 function useAvailableProducts() {
@@ -881,7 +892,7 @@ function Admin() {
       setAdminError("");
 
       try {
-        const response = await fetch(`${API}/bookings`);
+        const response = await adminFetch(`${API}/bookings`);
 
         if (!response.ok) {
           throw new Error(await response.text());
@@ -965,7 +976,7 @@ function Admin() {
     try {
       setStatusMessage("");
 
-      const response = await fetch(`${API}/bookings/${id}/status`, {
+      const response = await adminFetch(`${API}/bookings/${id}/status`, {
         method: "PUT",
         headers: {
           "Content-Type": "application/json",
@@ -1011,7 +1022,7 @@ function Admin() {
         available: true,
       };
 
-      const response = await fetch(`${API}/products`, {
+      const response = await adminFetch(`${API}/products`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -1053,7 +1064,7 @@ function Admin() {
     try {
       setProductMessage("");
 
-      const response = await fetch(`${API}/products/${id}`, {
+      const response = await adminFetch(`${API}/products/${id}`, {
         method: "DELETE",
       });
 
@@ -1081,7 +1092,7 @@ function Admin() {
     try {
       setProductMessage("");
 
-      const response = await fetch(
+      const response = await adminFetch(
         `${API}/products/${id}/availability?available=true`,
         {
           method: "PATCH",

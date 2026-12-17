@@ -18,7 +18,7 @@ import com.mallikarjuna.dairy.service.BookingService;
 
 @RestController
 @RequestMapping("/api/bookings")
-@CrossOrigin(origins = "http://localhost:5173")
+@CrossOrigin(origins = "${app.frontend.url:http://localhost:5173}")
 public class BookingController {
 
     private final BookingService bookingService;

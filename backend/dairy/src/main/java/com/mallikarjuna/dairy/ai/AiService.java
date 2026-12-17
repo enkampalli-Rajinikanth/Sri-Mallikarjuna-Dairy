@@ -125,9 +125,8 @@ public class AiService {
 
             e.printStackTrace();
 
-            throw new RuntimeException(
-                    "AI service failed: " + e.getMessage(), e
-            );
+            return "Sorry, chat answers are not available now. "
+                    + "Type 'order milk' to book or 'track' to see your orders.";
         }
     }
 
