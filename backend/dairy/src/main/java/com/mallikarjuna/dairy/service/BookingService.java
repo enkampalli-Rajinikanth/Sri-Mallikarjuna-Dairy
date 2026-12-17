@@ -4,6 +4,7 @@ package com.mallikarjuna.dairy.service;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Set;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -18,6 +19,13 @@ import com.mallikarjuna.dairy.repository.ProductRepository;
 
 @Service
 public class BookingService {
+
+    private static final Set<String> VALID_DELIVERY_TYPES = Set.of(
+            "Home Delivery - Daily",
+            "Home Delivery - Once",
+            "Customer Pickup - Daily",
+            "Customer Pickup - Once"
+    );
 
     private final BookingRepository bookingRepository;
     private final CustomerRepository customerRepository;
@@ -40,6 +48,10 @@ public class BookingService {
     @Transactional
     public Booking createBooking(BookingRequest request) {
 
+        if (request == null) {
+            throw new RuntimeException("Booking details are required");
+        }
+
         // 1. Validate delivery type
 
         String deliveryType = request.getDeliveryType();
@@ -48,22 +60,27 @@ public class BookingService {
             throw new RuntimeException("Please select a delivery type");
         }
 
-        boolean homeDelivery =
-                deliveryType.equals("Home Delivery - Daily")
-                || deliveryType.equals("Home Delivery - Once");
+        deliveryType = deliveryType.trim();
 
-        boolean customerPickup =
-                deliveryType.equals("Customer Pickup - Daily")
-                || deliveryType.equals("Customer Pickup - Once");
-
-        if (!homeDelivery && !customerPickup) {
-            throw new RuntimeException("Invalid delivery type");
+        if (!VALID_DELIVERY_TYPES.contains(deliveryType)) {
+            throw new RuntimeException(
+                    "Invalid delivery type. Please select Home Delivery - Daily, "
+                    + "Home Delivery - Once, Customer Pickup - Daily, "
+                    + "or Customer Pickup - Once."
+            );
         }
+
+        // Store the normalized value in the booking request.
+        request.setDeliveryType(deliveryType);
+
+        boolean homeDelivery = deliveryType.startsWith("Home Delivery");
+
+        boolean customerPickup = deliveryType.startsWith("Customer Pickup");
 
         // 2. Validate address only for home delivery
 
-        if (homeDelivery &&
-                (request.getAddress() == null
+        if (homeDelivery
+                && (request.getAddress() == null
                 || request.getAddress().isBlank())) {
 
             throw new RuntimeException(
@@ -108,8 +125,7 @@ public class BookingService {
 
             customer.setName(request.getName());
 
-            // Update address only for home delivery.
-            // Pickup must not overwrite the customer's saved address.
+            // Pickup must not overwrite the saved address.
 
             if (homeDelivery) {
                 customer.setAddress(request.getAddress());
@@ -193,9 +209,9 @@ public class BookingService {
                 .orElseThrow(() ->
                         new RuntimeException("Booking not found"));
 
-        if (!status.equals("New")
-                && !status.equals("Delivered")
-                && !status.equals("Cancelled")) {
+        if (!"New".equals(status)
+                && !"Delivered".equals(status)
+                && !"Cancelled".equals(status)) {
 
             throw new RuntimeException("Invalid booking status");
         }
