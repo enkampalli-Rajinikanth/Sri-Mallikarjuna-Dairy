@@ -15,7 +15,6 @@ import com.mallikarjuna.dairy.entity.Product;
 import com.mallikarjuna.dairy.repository.BookingRepository;
 import com.mallikarjuna.dairy.repository.CustomerRepository;
 import com.mallikarjuna.dairy.repository.ProductRepository;
-import java.time.ZoneId;
 
 @Service
 public class BookingService {
@@ -34,74 +33,138 @@ public class BookingService {
         this.productRepository = productRepository;
     }
 
+    // =========================================
+    // CREATE BOOKING
+    // =========================================
+
     @Transactional
     public Booking createBooking(BookingRequest request) {
 
-    	// 1. Find existing customer using phone number
-    	Customer customer =
-    	        customerRepository.findByPhone(request.getPhone());
+        // 1. Validate delivery type
 
-    	// 2. Create new customer if not available
-    	if (customer == null) {
+        String deliveryType = request.getDeliveryType();
 
-    	    customer = new Customer();
+        if (deliveryType == null || deliveryType.isBlank()) {
+            throw new RuntimeException("Please select a delivery type");
+        }
 
-    	    customer.setName(request.getName());
-    	    customer.setPhone(request.getPhone());
-    	    customer.setAddress(request.getAddress());
-    	    customer.setArea(request.getArea());
+        boolean homeDelivery =
+                deliveryType.equals("Home Delivery - Daily")
+                || deliveryType.equals("Home Delivery - Once");
 
-    	    customer = customerRepository.save(customer);
+        boolean customerPickup =
+                deliveryType.equals("Customer Pickup - Daily")
+                || deliveryType.equals("Customer Pickup - Once");
 
-    	} else {
+        if (!homeDelivery && !customerPickup) {
+            throw new RuntimeException("Invalid delivery type");
+        }
 
-    	    // Update address if customer provides a new address
-    	    if (request.getAddress() != null
-    	            && !request.getAddress().isBlank()) {
+        // 2. Validate address only for home delivery
 
-    	        customer.setAddress(request.getAddress());
-    	        customer.setArea(request.getArea());
-    	    }
+        if (homeDelivery &&
+                (request.getAddress() == null
+                || request.getAddress().isBlank())) {
 
-    	    customer = customerRepository.save(customer);
-    	}
+            throw new RuntimeException(
+                    "Delivery address is required for home delivery"
+            );
+        }
 
-        // 3. Find product using product ID
+        // 3. Validate customer details
+
+        if (request.getPhone() == null
+                || !request.getPhone().matches("[6-9][0-9]{9}")) {
+
+            throw new RuntimeException("Please enter a valid mobile number");
+        }
+
+        if (request.getName() == null || request.getName().isBlank()) {
+            throw new RuntimeException("Customer name is required");
+        }
+
+        // 4. Find existing customer
+
+        Customer customer =
+                customerRepository.findByPhone(request.getPhone());
+
+        // 5. Create or update customer
+
+        if (customer == null) {
+
+            customer = new Customer();
+
+            customer.setName(request.getName());
+            customer.setPhone(request.getPhone());
+
+            if (homeDelivery) {
+                customer.setAddress(request.getAddress());
+                customer.setArea(request.getArea());
+            }
+
+            customer = customerRepository.save(customer);
+
+        } else {
+
+            customer.setName(request.getName());
+
+            // Update address only for home delivery.
+            // Pickup must not overwrite the customer's saved address.
+
+            if (homeDelivery) {
+                customer.setAddress(request.getAddress());
+                customer.setArea(request.getArea());
+            }
+
+            customer = customerRepository.save(customer);
+        }
+
+        // 6. Find product
+
         Product product = productRepository
                 .findById(request.getProductId())
                 .orElseThrow(() ->
-                    new RuntimeException("Product not found"));
+                        new RuntimeException("Product not found"));
 
-        // 4. Validate product and quantity
+        // 7. Validate product and quantity
+
         if (!product.isAvailable()) {
             throw new RuntimeException("Product is unavailable");
         }
 
         if (request.getQuantity() <= 0) {
-            throw new RuntimeException("Quantity must be greater than zero");
+            throw new RuntimeException(
+                    "Quantity must be greater than zero"
+            );
         }
 
-        // 5. Calculate total using database product price
+        // 8. Calculate total using database price
+
         BigDecimal total = BigDecimal.valueOf(product.getPrice())
                 .multiply(BigDecimal.valueOf(request.getQuantity()));
 
-        // 6. Create booking
+        // 9. Create booking
+
         Booking booking = new Booking();
 
         booking.setCustomer(customer);
         booking.setProduct(product);
         booking.setQuantity(request.getQuantity());
         booking.setTotalAmount(total);
-        booking.setDeliveryType(request.getDeliveryType());
+        booking.setDeliveryType(deliveryType);
         booking.setStatus("New");
         booking.setNotes(request.getNotes());
-        booking.setBookingDate(
-    LocalDateTime.now(ZoneId.of("Asia/Kolkata"))
-);
+        booking.setBookingDate(LocalDateTime.now());
 
-        // 7. Save booking
+        // 10. Save booking
+
         return bookingRepository.save(booking);
     }
+
+    // =========================================
+    // GET CUSTOMER BOOKINGS
+    // =========================================
+
     @Transactional(readOnly = true)
     public List<Booking> getCustomerBookings(String phone) {
 
@@ -109,56 +172,80 @@ public class BookingService {
                 .findByCustomer_PhoneOrderByBookingDateDesc(phone);
     }
 
-public java.util.List<Booking> getAllBookings() {
+    // =========================================
+    // GET ALL BOOKINGS
+    // =========================================
 
-    return bookingRepository.findAll();
-}
-public Booking updateStatus(Long id, String status) {
+    @Transactional(readOnly = true)
+    public List<Booking> getAllBookings() {
 
-    Booking booking = bookingRepository.findById(id)
-            .orElseThrow(() ->
-                new RuntimeException("Booking not found"));
-
-    if (!status.equals("New") &&
-        !status.equals("Delivered") &&
-        !status.equals("Cancelled")) {
-
-        throw new RuntimeException("Invalid booking status");
+        return bookingRepository.findAll();
     }
 
-    booking.setStatus(status);
+    // =========================================
+    // UPDATE BOOKING STATUS
+    // =========================================
 
-    return bookingRepository.save(booking);
-}
-public String getCustomerNameByPhone(String phone) {
+    @Transactional
+    public Booking updateStatus(Long id, String status) {
 
-    Customer customer =
-            customerRepository.findByPhone(phone);
+        Booking booking = bookingRepository.findById(id)
+                .orElseThrow(() ->
+                        new RuntimeException("Booking not found"));
 
-    if (customer == null) {
-        return null;
+        if (!status.equals("New")
+                && !status.equals("Delivered")
+                && !status.equals("Cancelled")) {
+
+            throw new RuntimeException("Invalid booking status");
+        }
+
+        booking.setStatus(status);
+
+        return bookingRepository.save(booking);
     }
 
-    return customer.getName();
-}
-@Transactional
-public Booking cancelBooking(Long bookingId) {
+    // =========================================
+    // GET CUSTOMER NAME BY PHONE
+    // =========================================
 
-    Booking booking = bookingRepository.findById(bookingId)
-            .orElseThrow(() ->
-                new RuntimeException("Booking not found"));
+    public String getCustomerNameByPhone(String phone) {
 
-    if ("Cancelled".equalsIgnoreCase(booking.getStatus())) {
-        throw new RuntimeException("This order is already cancelled");
+        Customer customer =
+                customerRepository.findByPhone(phone);
+
+        if (customer == null) {
+            return null;
+        }
+
+        return customer.getName();
     }
 
-    if ("Delivered".equalsIgnoreCase(booking.getStatus())) {
-        throw new RuntimeException("Delivered orders cannot be cancelled");
+    // =========================================
+    // CANCEL BOOKING
+    // =========================================
+
+    @Transactional
+    public Booking cancelBooking(Long bookingId) {
+
+        Booking booking = bookingRepository.findById(bookingId)
+                .orElseThrow(() ->
+                        new RuntimeException("Booking not found"));
+
+        if ("Cancelled".equalsIgnoreCase(booking.getStatus())) {
+            throw new RuntimeException(
+                    "This order is already cancelled"
+            );
+        }
+
+        if ("Delivered".equalsIgnoreCase(booking.getStatus())) {
+            throw new RuntimeException(
+                    "Delivered orders cannot be cancelled"
+            );
+        }
+
+        booking.setStatus("Cancelled");
+
+        return bookingRepository.save(booking);
     }
-
-    booking.setStatus("Cancelled");
-
-    return bookingRepository.save(booking);
-}
-
 }
