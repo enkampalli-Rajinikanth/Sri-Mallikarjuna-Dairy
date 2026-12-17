@@ -571,22 +571,18 @@ public class DairyChatService {
     // =========================================
     // SELECT QUANTITY
     // =========================================
-
     private AiResponse selectQuantity(
             String sessionId,
             ChatSession session,
             String input) {
 
         try {
-
-            // Accept inputs such as "2", "2 litres", "2 litre"
             String value = input.trim().toLowerCase();
 
             if (!value.matches("\\d+\\s*(litres?|l)?")) {
-
                 return new AiResponse(
                         sessionId,
-                        "Please enter a valid whole number of litres. Example: 2 litres."
+                        "Please enter a valid whole number. Example: 2 litres."
                 );
             }
 
@@ -595,34 +591,27 @@ public class DairyChatService {
             );
 
             if (quantity < 1 || quantity > 100) {
-
                 return new AiResponse(
                         sessionId,
                         "Please enter a quantity between 1 and 100."
                 );
             }
 
-            // Save quantity
             session.getBooking().setQuantity(quantity);
 
-            // Find selected product
             Product product = productRepository.findById(
                     session.getBooking().getProductId()
             ).orElse(null);
 
             if (product == null || !product.isAvailable()) {
-
                 return new AiResponse(
                         sessionId,
-                        "Sorry, this product is currently unavailable. "
-                        + "Please select another product."
+                        "Sorry, this product is currently unavailable. Please select another product."
                 );
             }
 
-            // Calculate total
             double total = product.getPrice() * quantity;
 
-            // Move to DELIVERY step
             session.setStep("DELIVERY");
 
             return new AiResponse(
@@ -632,11 +621,15 @@ public class DairyChatService {
                     + "Quantity: " + quantity + " " + product.getUnit() + "\n"
                     + "Price: Rs. " + product.getPrice() + "\n"
                     + "Total Amount: Rs. " + total + "\n\n"
-                    + "Would you prefer Home Delivery or Customer Pickup?"
+                    + "How would you like to receive your order?\n\n"
+                    + "1. Home Delivery - Daily\n"
+                    + "2. Home Delivery - Once\n"
+                    + "3. Customer Pickup - Daily\n"
+                    + "4. Customer Pickup - Once\n\n"
+                    + "Please enter 1, 2, 3 or 4."
             );
 
         } catch (Exception e) {
-
             e.printStackTrace();
 
             return new AiResponse(
@@ -688,7 +681,6 @@ public class DairyChatService {
     // =========================================
     // DISPLAY FINAL ORDER SUMMARY
     // =========================================
-
     private AiResponse showSummary(
             String sessionId,
             ChatSession session) {
@@ -702,24 +694,38 @@ public class DairyChatService {
         BigDecimal total = BigDecimal.valueOf(product.getPrice())
                 .multiply(BigDecimal.valueOf(request.getQuantity()));
 
-        // Set confirmation step
         session.setStep("CONFIRMATION");
+
+        StringBuilder summary = new StringBuilder();
+
+        summary.append("Order Summary 🥛\n\n")
+                .append("Product: ").append(product.getName()).append("\n")
+                .append("Quantity: ").append(request.getQuantity())
+                .append(" ").append(product.getUnit()).append("\n")
+                .append("Total Amount: Rs. ").append(total).append("\n")
+                .append("Delivery Type: ").append(request.getDeliveryType()).append("\n")
+                .append("Customer: ").append(request.getName()).append("\n")
+                .append("Phone: ").append(request.getPhone()).append("\n");
+
+        if (request.getDeliveryType() != null
+                && request.getDeliveryType().startsWith("Home Delivery")) {
+
+            summary.append("Address: ")
+                    .append(request.getAddress())
+                    .append("\n");
+
+        } else {
+
+            summary.append("Collection: Customer Pickup\n");
+        }
+
+        summary.append("\nShall I confirm your order? Reply Yes or No.");
 
         return new AiResponse(
                 sessionId,
-                "Order Summary 🥛\n\n"
-                + "Product: " + product.getName() + "\n"
-                + "Quantity: " + request.getQuantity()
-                + " " + product.getUnit() + "\n"
-                + "Total Amount: Rs." + total + "\n"
-                + "Delivery: " + request.getDeliveryType() + "\n"
-                + "Customer: " + request.getName() + "\n"
-                + "Phone: " + request.getPhone() + "\n"
-                + (request.getAddress() != null
-                        && !request.getAddress().isBlank()
-                        ? "Address: " + request.getAddress() + "\n"
-                        : "")
-                + "\nShall I confirm your order? Reply Yes or No."
+                summary.toString()
         );
     }
+
+    
 }
