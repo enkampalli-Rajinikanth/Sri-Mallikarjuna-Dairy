@@ -15,6 +15,7 @@ import com.mallikarjuna.dairy.entity.Product;
 import com.mallikarjuna.dairy.repository.BookingRepository;
 import com.mallikarjuna.dairy.repository.CustomerRepository;
 import com.mallikarjuna.dairy.repository.ProductRepository;
+import java.time.ZoneId;
 
 @Service
 public class BookingService {
@@ -94,7 +95,9 @@ public class BookingService {
         booking.setDeliveryType(request.getDeliveryType());
         booking.setStatus("New");
         booking.setNotes(request.getNotes());
-        booking.setBookingDate(LocalDateTime.now());
+        booking.setBookingDate(
+    LocalDateTime.now(ZoneId.of("Asia/Kolkata"))
+);
 
         // 7. Save booking
         return bookingRepository.save(booking);
