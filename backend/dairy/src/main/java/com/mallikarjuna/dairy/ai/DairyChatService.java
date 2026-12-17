@@ -74,8 +74,6 @@ public class DairyChatService {
         if (cancelIntent
                 && !"CANCEL_ORDER_ID".equals(session.getStep())) {
 
-            // Customer is at the beginning of a conversation.
-            // Ask for the existing order ID.
             if ("START".equals(session.getStep())) {
 
                 session.setStep("CANCEL_ORDER_ID");
@@ -88,8 +86,6 @@ public class DairyChatService {
 
             } else {
 
-                // Customer is in the middle of a new booking.
-                // Cancel only the unfinished booking process.
                 sessions.remove(sessionId);
 
                 return new AiResponse(
@@ -110,63 +106,65 @@ public class DairyChatService {
             // START
             // =====================================
 
-        case "START":
+            case "START":
 
-            if (lower.equals("hi")
-                    || lower.equals("hello")
-                    || lower.equals("hey")) {
+                if (lower.equals("hi")
+                        || lower.equals("hello")
+                        || lower.equals("hey")) {
+
+                    return new AiResponse(
+                            sessionId,
+                            "Hello! Welcome to Sri Mallikarjuna Dairy. 🥛\n\n"
+                            + "I can help you order milk, check prices, "
+                            + "arrange delivery, track your orders and cancel orders.\n\n"
+                            + "What would you like to do?"
+                    );
+                }
+
+                // Track existing orders
+
+                if (lower.contains("track")
+                        || lower.contains("tracking")
+                        || lower.contains("order status")
+                        || lower.contains("my orders")
+                        || lower.contains("previous orders")
+                        || lower.contains("order history")) {
+
+                    session.setStep("TRACK_PHONE");
+
+                    return new AiResponse(
+                            sessionId,
+                            "Sure! I can help you track your orders.\n\n"
+                            + "Please enter your registered mobile number."
+                    );
+                }
+
+                // Start a new booking
+
+                if (lower.equals("order")
+                        || lower.equals("book")
+                        || lower.contains("order milk")
+                        || lower.contains("book milk")
+                        || lower.contains("order curd")
+                        || lower.contains("book curd")
+                        || lower.contains("buy milk")
+                        || lower.contains("buy curd")
+                        || lower.contains("purchase milk")
+                        || lower.contains("purchase curd")) {
+
+                    session.setStep("PRODUCT");
+
+                    return new AiResponse(
+                            sessionId,
+                            "Sure! Which product would you like?\n"
+                            + getAvailableProducts()
+                    );
+                }
 
                 return new AiResponse(
                         sessionId,
-                        "Hello! Welcome to Sri Mallikarjuna Dairy. 🥛\n\n"
-                        + "I can help you order milk, check prices, "
-                        + "arrange delivery, track your orders and cancel orders.\n\n"
-                        + "What would you like to do?"
+                        aiService.askAI(input)
                 );
-            }
-
-            // Track existing orders
-            if (lower.contains("track")
-                    || lower.contains("tracking")
-                    || lower.contains("order status")
-                    || lower.contains("my orders")
-                    || lower.contains("previous orders")
-                    || lower.contains("order history")) {
-
-                session.setStep("TRACK_PHONE");
-
-                return new AiResponse(
-                        sessionId,
-                        "Sure! I can help you track your orders.\n\n"
-                        + "Please enter your registered mobile number."
-                );
-            }
-
-            // Start a new booking
-            if (lower.equals("order")
-                    || lower.equals("book")
-                    || lower.contains("order milk")
-                    || lower.contains("book milk")
-                    || lower.contains("order curd")
-                    || lower.contains("book curd")
-                    || lower.contains("buy milk")
-                    || lower.contains("buy curd")
-                    || lower.contains("purchase milk")
-                    || lower.contains("purchase curd")) {
-
-                session.setStep("PRODUCT");
-
-                return new AiResponse(
-                        sessionId,
-                        "Sure! Which product would you like?\n"
-                        + getAvailableProducts()
-                );
-            }
-
-            return new AiResponse(
-                    sessionId,
-                    aiService.askAI(input)
-            );
 
             // =====================================
             // PRODUCT
@@ -287,6 +285,11 @@ public class DairyChatService {
 
                     try {
 
+                        System.out.println(
+                                "FINAL DELIVERY TYPE: "
+                                + session.getBooking().getDeliveryType()
+                        );
+
                         Booking booking = bookingService.createBooking(
                                 session.getBooking()
                         );
@@ -300,6 +303,8 @@ public class DairyChatService {
                                 + "Order ID: #" + booking.getId()
                                 + "\nTotal Amount: Rs. "
                                 + booking.getTotalAmount()
+                                + "\nDelivery Type: "
+                                + booking.getDeliveryType()
                                 + "\nStatus: " + booking.getStatus()
                                 + "\n\nThank you for choosing "
                                 + "Sri Mallikarjuna Dairy! 🥛"
@@ -311,7 +316,8 @@ public class DairyChatService {
 
                         return new AiResponse(
                                 sessionId,
-                                "Sorry, we could not complete your booking. Please try again."
+                                "Sorry, we could not complete your booking. "
+                                + "Please check your details and try again."
                         );
                     }
                 }
@@ -332,7 +338,11 @@ public class DairyChatService {
                         "Would you like to confirm your order? Please reply Yes or No."
                 );
             }
-            
+
+            // =====================================
+            // TRACK PHONE
+            // =====================================
+
             case "TRACK_PHONE":
 
                 if (!input.matches("[6-9][0-9]{9}")) {
@@ -372,6 +382,8 @@ public class DairyChatService {
                                 .append(booking.getQuantity())
                                 .append("\nAmount: Rs.")
                                 .append(booking.getTotalAmount())
+                                .append("\nDelivery Type: ")
+                                .append(booking.getDeliveryType())
                                 .append("\nStatus: ")
                                 .append(booking.getStatus())
                                 .append("\n----------------------\n");
@@ -491,6 +503,7 @@ public class DairyChatService {
         Product selected = null;
 
         // Customer can select using 1, 2, etc.
+
         if (input.matches("\\d+")) {
 
             try {
@@ -507,6 +520,7 @@ public class DairyChatService {
         }
 
         // Match product name
+
         if (selected == null) {
 
             String normalizedInput = input.toLowerCase()
@@ -564,22 +578,25 @@ public class DairyChatService {
                 + selected.getPrice()
                 + " per "
                 + selected.getUnit()
-                + ".\n\nHow much Qty you want?"
+                + ".\n\nHow much quantity do you want?"
         );
     }
 
     // =========================================
     // SELECT QUANTITY
     // =========================================
+
     private AiResponse selectQuantity(
             String sessionId,
             ChatSession session,
             String input) {
 
         try {
+
             String value = input.trim().toLowerCase();
 
             if (!value.matches("\\d+\\s*(litres?|l)?")) {
+
                 return new AiResponse(
                         sessionId,
                         "Please enter a valid whole number. Example: 2 litres."
@@ -591,6 +608,7 @@ public class DairyChatService {
             );
 
             if (quantity < 1 || quantity > 100) {
+
                 return new AiResponse(
                         sessionId,
                         "Please enter a quantity between 1 and 100."
@@ -604,9 +622,11 @@ public class DairyChatService {
             ).orElse(null);
 
             if (product == null || !product.isAvailable()) {
+
                 return new AiResponse(
                         sessionId,
-                        "Sorry, this product is currently unavailable. Please select another product."
+                        "Sorry, this product is currently unavailable. "
+                        + "Please select another product."
                 );
             }
 
@@ -630,6 +650,7 @@ public class DairyChatService {
             );
 
         } catch (Exception e) {
+
             e.printStackTrace();
 
             return new AiResponse(
@@ -648,39 +669,109 @@ public class DairyChatService {
             ChatSession session,
             String input) {
 
-        if (input.contains("home") || input.contains("delivery")) {
+        String deliveryType = null;
 
-            session.getBooking().setDeliveryType("Home Delivery");
+        // Number-based selections
+
+        switch (input.trim()) {
+
+            case "1":
+                deliveryType = "Home Delivery - Daily";
+                break;
+
+            case "2":
+                deliveryType = "Home Delivery - Once";
+                break;
+
+            case "3":
+                deliveryType = "Customer Pickup - Daily";
+                break;
+
+            case "4":
+                deliveryType = "Customer Pickup - Once";
+                break;
+
+            default:
+                break;
+        }
+
+        // Text-based selections
+
+        if (deliveryType == null) {
+
+            String normalized = input.trim().toLowerCase()
+                    .replaceAll("[_]+", " ")
+                    .replaceAll("\\s+", " ");
+
+            if (normalized.equals("home delivery daily")
+                    || normalized.equals("daily home delivery")) {
+
+                deliveryType = "Home Delivery - Daily";
+
+            } else if (normalized.equals("home delivery once")
+                    || normalized.equals("one time home delivery")
+                    || normalized.equals("one-time home delivery")) {
+
+                deliveryType = "Home Delivery - Once";
+
+            } else if (normalized.equals("customer pickup daily")
+                    || normalized.equals("daily customer pickup")
+                    || normalized.equals("pickup daily")) {
+
+                deliveryType = "Customer Pickup - Daily";
+
+            } else if (normalized.equals("customer pickup once")
+                    || normalized.equals("one time customer pickup")
+                    || normalized.equals("one-time customer pickup")
+                    || normalized.equals("pickup once")) {
+
+                deliveryType = "Customer Pickup - Once";
+            }
+        }
+
+        // Do not guess the frequency or delivery method.
+
+        if (deliveryType == null) {
+
+            return new AiResponse(
+                    sessionId,
+                    "Please select one complete option:\n\n"
+                    + "1. Home Delivery - Daily\n"
+                    + "2. Home Delivery - Once\n"
+                    + "3. Customer Pickup - Daily\n"
+                    + "4. Customer Pickup - Once\n\n"
+                    + "Enter 1, 2, 3 or 4."
+            );
+        }
+
+        // Save the exact value accepted by BookingService.
+
+        session.getBooking().setDeliveryType(deliveryType);
+
+        if (deliveryType.startsWith("Home Delivery")) {
 
             session.setStep("ADDRESS");
 
             return new AiResponse(
                     sessionId,
-                    "Please provide your delivery address."
+                    "You selected " + deliveryType + ".\n\n"
+                    + "Please provide your complete delivery address."
             );
         }
 
-        if (input.contains("pickup")) {
-
-            session.getBooking().setDeliveryType("Customer Pickup");
-
-            session.setStep("PHONE");
-
-            return new AiResponse(
-                    sessionId,
-                    "Please provide your mobile number for the order."
-            );
-        }
+        session.setStep("PHONE");
 
         return new AiResponse(
                 sessionId,
-                "Please choose Home Delivery or Customer Pickup."
+                "You selected " + deliveryType + ".\n\n"
+                + "Please provide your mobile number for the order."
         );
     }
 
     // =========================================
     // DISPLAY FINAL ORDER SUMMARY
     // =========================================
+
     private AiResponse showSummary(
             String sessionId,
             ChatSession session) {
@@ -726,6 +817,4 @@ public class DairyChatService {
                 summary.toString()
         );
     }
-
-    
 }
