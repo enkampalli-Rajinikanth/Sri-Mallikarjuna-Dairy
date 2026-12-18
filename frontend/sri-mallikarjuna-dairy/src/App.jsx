@@ -24,7 +24,35 @@ import { dairy } from "./data";
 import heroImage from "./assets/dairy-hero.png";
 import DairyChatbot from "./components/DairyChatbot";
 
-const API= "https://sri-mallikarjuna-dairy.onrender.com/api";
+const API = "https://sri-mallikarjuna-dairy.onrender.com/api";
+
+// Delivery type values MUST match BookingService.VALID_DELIVERY_TYPES
+const DEFAULT_DELIVERY = "Home Delivery - Daily";
+
+// Sends the admin key (typed at login, kept only for this browser session)
+function adminHeaders(extra = {}) {
+  return {
+    "X-Admin-Key": sessionStorage.getItem("adminKey") || "",
+    ...extra,
+  };
+}
+
+// Turns a failed response into a readable message
+async function readError(response) {
+  if (response.status === 401) {
+    return "Unauthorized. Please log in again with the admin key.";
+  }
+
+  const text = await response.text();
+
+  try {
+    const json = JSON.parse(text);
+    return json.message || json.error || text;
+  } catch {
+    return text || `Request failed (${response.status})`;
+  }
+}
+
 // Fetch ALL products, including unavailable products
 function useAvailableProducts() {
   const [products, setProducts] = useState([]);
@@ -36,11 +64,11 @@ function useAvailableProducts() {
       setProductLoading(true);
       setProductError("");
 
-      // Correct endpoint: GET /api/products
+      // Public endpoint: GET /api/products
       const response = await fetch(`${API}/products`);
 
       if (!response.ok) {
-        throw new Error(await response.text());
+        throw new Error(await readError(response));
       }
 
       const data = await response.json();
@@ -166,7 +194,6 @@ function Footer() {
 }
 
 // Product card
-
 function ProductCard({ product }) {
   return (
     <article className="product-card">
@@ -215,12 +242,14 @@ function BookingForm({ products, productLoading, productError }) {
     area: "Kamareddy",
     product: "",
     quantity: "1",
-    delivery: "Daily - Home Delivery",
+    delivery: DEFAULT_DELIVERY,
     note: "",
   });
 
   const [message, setMessage] = useState("");
   const [submitting, setSubmitting] = useState(false);
+
+  const isPickup = form.delivery.startsWith("Customer Pickup");
 
   // Automatically select the first AVAILABLE product
   useEffect(() => {
@@ -291,7 +320,7 @@ function BookingForm({ products, productLoading, productError }) {
       });
 
       if (!response.ok) {
-        throw new Error(await response.text());
+        throw new Error(await readError(response));
       }
 
       const result = await response.json();
@@ -305,7 +334,7 @@ function BookingForm({ products, productLoading, productError }) {
         area: "Kamareddy",
         product: String(availableProducts[0]?.id || ""),
         quantity: "1",
-        delivery: "Daily - Home Delivery",
+        delivery: DEFAULT_DELIVERY,
         note: "",
       });
     } catch (error) {
@@ -361,13 +390,13 @@ function BookingForm({ products, productLoading, productError }) {
         </label>
 
         <label className="full">
-          Delivery Address
+          Delivery Address {isPickup && "(not needed for pickup)"}
           <input
             name="address"
             value={form.address}
             onChange={update}
             placeholder="House number, street / landmark"
-            required
+            required={!isPickup}
           />
         </label>
 
@@ -429,24 +458,20 @@ function BookingForm({ products, productLoading, productError }) {
             onChange={update}
             required
           >
-            <option value="Daily - Home Delivery">Daily - Home Delivery</option>
+            <option value="Home Delivery - Daily">Daily - Home Delivery</option>
 
-            <option value="Daily - Customer Pickup">
+            <option value="Customer Pickup - Daily">
               Daily - Customer Pickup
             </option>
 
-            <option value="One-Time - Home Delivery">
+            <option value="Home Delivery - Once">
               One-Time - Home Delivery
             </option>
 
-            <option value="One-Time - Customer Pickup">
+            <option value="Customer Pickup - Once">
               One-Time - Customer Pickup
             </option>
           </select>
-          {/* <small className="field-hint">
-            Daily selection records your requested daily service. Automatic
-            recurring order generation is not enabled by this selection alone.
-          </small> */}
         </label>
 
         <label className="full">
@@ -877,13 +902,12 @@ function Contact() {
 function Admin() {
   const [orders, setOrders] = useState([]);
 
-  const [authed, setAuthed] = useState(
-    sessionStorage.getItem("dairyAdmin") === "yes",
-  );
+  // Logged in only if an admin key is saved for this browser session
+  const [authed, setAuthed] = useState(!!sessionStorage.getItem("adminKey"));
 
-  const [user, setUser] = useState("");
   const [pass, setPass] = useState("");
   const [error, setError] = useState("");
+  const [loggingIn, setLoggingIn] = useState(false);
 
   const [loading, setLoading] = useState(false);
   const [adminError, setAdminError] = useState("");
@@ -901,7 +925,16 @@ function Admin() {
     unit: "litre",
   });
 
-  // Fetch bookings
+  // Clears the saved key and returns to the login screen
+  function logout() {
+    sessionStorage.removeItem("adminKey");
+    setAuthed(false);
+    setOrders([]);
+    setProducts([]);
+    setPass("");
+  }
+
+  // Fetch bookings (admin only)
   useEffect(() => {
     if (!authed) return;
 
@@ -912,10 +945,20 @@ function Admin() {
       setAdminError("");
 
       try {
-        const response = await fetch(`${API}/bookings`);
+        const response = await fetch(`${API}/bookings`, {
+          headers: adminHeaders(),
+        });
+
+        if (response.status === 401) {
+          if (!ignore) {
+            logout();
+            setError("Session expired or key changed. Please log in again.");
+          }
+          return;
+        }
 
         if (!response.ok) {
-          throw new Error(await response.text());
+          throw new Error(await readError(response));
         }
 
         const data = await response.json();
@@ -945,7 +988,7 @@ function Admin() {
     };
   }, [authed]);
 
-  // Fetch all products, including unavailable products
+  // Fetch all products, including unavailable products (public endpoint)
   async function fetchProducts() {
     try {
       setProductLoading(true);
@@ -954,7 +997,7 @@ function Admin() {
       const response = await fetch(`${API}/products`);
 
       if (!response.ok) {
-        throw new Error(await response.text());
+        throw new Error(await readError(response));
       }
 
       const data = await response.json();
@@ -978,16 +1021,33 @@ function Admin() {
     }
   }, [authed]);
 
-  // Admin login
-  function login(e) {
+  // Admin login: the backend checks the key, not the browser
+  async function login(e) {
     e.preventDefault();
 
-    if (user === "admin" && pass === "Dairy@123") {
-      sessionStorage.setItem("dairyAdmin", "yes");
-      setAuthed(true);
+    try {
+      setLoggingIn(true);
       setError("");
-    } else {
-      setError("Incorrect demo login details.");
+
+      const response = await fetch(`${API}/bookings`, {
+        headers: { "X-Admin-Key": pass },
+      });
+
+      if (response.ok) {
+        sessionStorage.setItem("adminKey", pass);
+        setAuthed(true);
+        setPass("");
+      } else if (response.status === 401) {
+        setError("Incorrect admin key.");
+      } else {
+        setError("Login failed (" + response.status + "). Please try again.");
+      }
+    } catch {
+      setError(
+        "Server not reachable. It may be waking up, so try again in a minute.",
+      );
+    } finally {
+      setLoggingIn(false);
     }
   }
 
@@ -998,14 +1058,12 @@ function Admin() {
 
       const response = await fetch(`${API}/bookings/${id}/status`, {
         method: "PUT",
-        headers: {
-          "Content-Type": "application/json",
-        },
+        headers: adminHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify({ status }),
       });
 
       if (!response.ok) {
-        throw new Error(await response.text());
+        throw new Error(await readError(response));
       }
 
       setOrders((previousOrders) =>
@@ -1044,14 +1102,12 @@ function Admin() {
 
       const response = await fetch(`${API}/products`, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
+        headers: adminHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify(newProduct),
       });
 
       if (!response.ok) {
-        throw new Error(await response.text());
+        throw new Error(await readError(response));
       }
 
       const savedProduct = await response.json();
@@ -1086,10 +1142,11 @@ function Admin() {
 
       const response = await fetch(`${API}/products/${id}`, {
         method: "DELETE",
+        headers: adminHeaders(),
       });
 
       if (!response.ok) {
-        throw new Error(await response.text());
+        throw new Error(await readError(response));
       }
 
       setProducts((previous) =>
@@ -1116,11 +1173,12 @@ function Admin() {
         `${API}/products/${id}/availability?available=true`,
         {
           method: "PATCH",
+          headers: adminHeaders(),
         },
       );
 
       if (!response.ok) {
-        throw new Error(await response.text());
+        throw new Error(await readError(response));
       }
 
       const updatedProduct = await response.json();
@@ -1140,38 +1198,30 @@ function Admin() {
     }
   }
 
-  // Logout screen
+  // Login screen
   if (!authed) {
     return (
       <section className="admin-login">
         <h1>Admin Login</h1>
-        <p>Demo dashboard access</p>
+        <p>Enter the admin key to open the dashboard</p>
 
         <form onSubmit={login}>
           <label>
-            Username
-            <input
-              value={user}
-              onChange={(e) => setUser(e.target.value)}
-              required
-            />
-          </label>
-
-          <label>
-            Password
+            Admin Key
             <input
               type="password"
               value={pass}
               onChange={(e) => setPass(e.target.value)}
+              autoComplete="off"
               required
             />
           </label>
 
-          <button className="button">Login</button>
+          <button className="button" disabled={loggingIn}>
+            {loggingIn ? "Checking..." : "Login"}
+          </button>
 
           {error && <p className="error-message">{error}</p>}
-
-          <small>Demo: admin / Dairy@123</small>
         </form>
       </section>
     );
@@ -1185,15 +1235,7 @@ function Admin() {
           <h1>Admin Dashboard</h1>
         </div>
 
-        <button
-          className="button outline"
-          onClick={() => {
-            sessionStorage.removeItem("dairyAdmin");
-            setAuthed(false);
-            setOrders([]);
-            setProducts([]);
-          }}
-        >
+        <button className="button outline" onClick={logout}>
           <LogOut size={16} /> Logout
         </button>
       </div>
