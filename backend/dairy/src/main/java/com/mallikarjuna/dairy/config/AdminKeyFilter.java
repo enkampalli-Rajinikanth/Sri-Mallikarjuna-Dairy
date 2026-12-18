@@ -32,12 +32,22 @@ public class AdminKeyFilter extends OncePerRequestFilter {
 
         String path = request.getServletPath() + (request.getPathInfo() == null ? "" : request.getPathInfo());
         String method = request.getMethod();
+boolean publicCall = method.equals("OPTIONS")
 
-        boolean publicCall = method.equals("OPTIONS")
-                || path.startsWith("/api/ai/")
-                || path.startsWith("/api/bookings/customer/")
-                || (method.equals("POST") && path.equals("/api/bookings"))
-                || ((method.equals("GET") || method.equals("HEAD")) && path.startsWith("/api/products"));
+        // Public website pages and frontend assets
+        || path.equals("/")
+        || path.equals("/index.html")
+        || path.equals("/favicon.ico")
+        || path.startsWith("/assets/")
+        || path.startsWith("/static/")
+
+        // Public APIs
+        || path.startsWith("/api/ai/")
+        || path.startsWith("/api/bookings/customer/")
+        || (method.equals("POST") && path.equals("/api/bookings"))
+        || ((method.equals("GET") || method.equals("HEAD"))
+                && path.startsWith("/api/products"));
+     
 
         String given = request.getHeader("X-Admin-Key");
 
