@@ -4,3 +4,160 @@
 @media(max-width:1100px){.header{gap:13px;padding:10px 3%}.brand strong{font-size:19px}.nav a{padding:11px 10px;font-size:13px}.phone-link{font-size:13px}.home-content{grid-template-columns:1fr 1fr}.home-content .booking-form{grid-column:1/-1;max-width:650px;width:100%;justify-self:center}}
 @media(max-width:760px){.header{height:76px;padding:8px 4%;gap:10px}.brand-mark{width:48px;height:48px}.brand strong{font-size:16px}.brand small{font-size:9px}.menu-toggle{display:block}.nav{display:none;position:absolute;top:76px;left:0;right:0;background:#fff;padding:12px 4%;box-shadow:0 8px 12px #0001;flex-direction:column;align-items:stretch}.nav.open{display:flex}.nav a{border-radius:8px}.phone-link{display:none}.header-book{padding:10px 13px;font-size:12px}.hero{min-height:440px;background-position:62% center;padding:28px 6%;align-items:flex-start}.hero-content{margin-top:10px;max-width:90%}.hero h1{font-size:37px}.hero p{font-size:17px}.benefits{grid-template-columns:1fr 1fr;padding:15px 4%;gap:15px}.benefits>div{justify-content:flex-start;border:0;font-size:13px}.benefits svg{width:30px}.home-content{grid-template-columns:1fr;padding:32px 5%;gap:25px}.home-content .booking-form{grid-column:auto}.form-grid{grid-template-columns:1fr}.form-grid label.full{grid-column:auto}.footer-inner{flex-direction:column;align-items:flex-start}.page-banner{padding:38px 16px}.page-banner h1{font-size:34px}.contact-grid{grid-template-columns:1fr}.order-lookup form{align-items:stretch;flex-direction:column}.order-card{flex-direction:column}.order-meta{text-align:left}.stats{grid-template-columns:1fr}.admin-heading{align-items:flex-start;gap:10px}.admin-heading h1{font-size:24px}}
 
+
+/* ==================================
+   FRESH PREMIUM DAIRY BACKGROUNDS
+   ================================== */
+
+/* Main website background */
+body {
+  background: #F5F8EF;
+}
+
+/* Header */
+.header {
+  background: rgba(255, 255, 255, 0.97);
+}
+
+/* Homepage hero - preserve its existing image */
+.hero {
+  background-color: #EAF3E5;
+  background-blend-mode: normal;
+}
+
+/* Benefits section */
+.benefits {
+  background: linear-gradient(
+    110deg,
+    #E7F2E4,
+    #F5F8EF,
+    #FFF7E8
+  );
+}
+
+/* Main homepage content */
+.home-content {
+  background: linear-gradient(
+    135deg,
+    #F5F8EF,
+    #FFFFFF,
+    #F0F6EB
+  );
+}
+
+/* Page banners */
+.page-banner {
+  background:
+    radial-gradient(
+      circle at 15% 20%,
+      #DDEED7,
+      transparent 40%
+    ),
+    linear-gradient(
+      120deg,
+      #F5F8EF,
+      #FFF7E8,
+      #EAF3E5
+    );
+}
+
+/* Product list */
+.product-list {
+  background: transparent;
+}
+
+.product-card {
+  background: linear-gradient(
+    135deg,
+    #FFFFFF,
+    #F1F7EC
+  );
+  border: 1px solid #E1EBDD;
+  box-shadow: 0 8px 24px rgba(35, 75, 40, 0.07);
+}
+
+/* Booking page */
+.booking-page {
+  background: transparent;
+}
+
+.booking-form {
+  background: #FFFFFF;
+  border-color: #DCE9D6;
+  box-shadow: 0 12px 32px rgba(35, 75, 40, 0.09);
+}
+
+/* Contact cards */
+.contact-grid article {
+  background: linear-gradient(
+    145deg,
+    #FFFFFF,
+    #F1F7EC
+  );
+  border-color: #DCE9D6;
+  box-shadow: 0 8px 25px rgba(35, 75, 40, 0.07);
+}
+
+/* Order tracking */
+.order-card {
+  background: linear-gradient(
+    120deg,
+    #FFFFFF,
+    #F3F8EF
+  );
+  border-color: #DCE9D6;
+}
+
+/* Admin dashboard */
+.admin-area {
+  background: transparent;
+}
+
+.stats div {
+  background: linear-gradient(
+    135deg,
+    #E4F1DF,
+    #F7F9EE
+  );
+  border: 1px solid #D6E7CE;
+  box-shadow: 0 7px 20px rgba(35, 75, 40, 0.07);
+}
+
+/* Admin tables */
+th {
+  background: #E7F2E4;
+}
+
+tbody tr:nth-child(even) {
+  background: #F8FAF5;
+}
+
+/* Footer */
+.footer {
+  background: linear-gradient(
+    120deg,
+    #073D22,
+    #0B6135,
+    #174C2C
+  );
+}
+
+/* Mobile background consistency */
+@media (max-width: 760px) {
+  .home-content {
+    background: linear-gradient(
+      180deg,
+      #F5F8EF,
+      #FFFFFF,
+      #EDF5E9
+    );
+  }
+
+  .page-banner {
+    background: linear-gradient(
+      145deg,
+      #E7F2E4,
+      #FFF7E8
+    );
+  }
+}
